@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "Volunteer": {
+      "title": "Volunteer Profile",
+      "description": "Information about a community volunteer",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name" },
+        "email": { "type": "string", "format": "email" },
+        "location": { "type": "string" },
+        "bio": { "type": "string" },
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "availability": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "skills", "location", "availability"]
+    },
+    "Task": {
+      "title": "Impact Task",
+      "description": "A community service opportunity",
+      "type": "object",
+      "properties": {
+        "orgName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "location": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "volunteersNeeded": { "type": "integer" },
+        "status": { "type": "string", "enum": ["Open", "Closed", "Completed"] },
+        "skillsRequired": { "type": "array", "items": { "type": "string" } },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgName", "title", "description", "skillsRequired", "urgency", "volunteersNeeded", "status", "ownerId"]
+    },
+    "Appointment": {
+      "title": "Task Appointment",
+      "description": "A request for a volunteer to work on a task",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "volunteerId": { "type": "string" },
+        "volunteerName": { "type": "string" },
+        "orgId": { "type": "string" },
+        "orgName": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Accepted", "Rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "volunteerId", "orgId", "status"]
+    }
+  },
+  "firestore": {
+    "/volunteers/{volunteerId}": {
+      "schema": "Volunteer",
+      "description": "Primary storage for volunteer profiles"
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Storage for resource requests and tasks"
+    },
+    "/appointments/{appointmentId}": {
+      "schema": "Appointment",
+      "description": "Collection of appointments between NGOs and volunteers"
+    }
+  }
+}

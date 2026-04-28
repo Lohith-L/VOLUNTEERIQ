@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny - Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- PHASE 3: Primitive Definitions ---
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isOwner(userId) { return request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // --- PHASE 4: Validation Blueprints ---
+    function isValidVolunteer(data) {
+      return data.keys().hasAll(['name', 'email', 'skills', 'location', 'availability', 'bio', 'createdAt'])
+        && data.keys().size() == 7
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 128
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 128
+        && data.location is string && data.location.size() <= 128
+        && data.bio is string && data.bio.size() <= 2000
+        && data.skills is list && data.skills.size() <= 20
+        && data.availability is list && data.availability.size() <= 7
+        && data.createdAt == request.time;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['orgName', 'title', 'description', 'skillsRequired', 'location', 'urgency', 'volunteersNeeded', 'status', 'ownerId', 'createdAt'])
+        && data.keys().size() == 10
+        && data.orgName is string && data.orgName.size() > 0 && data.orgName.size() <= 128
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 256
+        && data.description is string && data.description.size() <= 5000
+        && data.location is string && data.location.size() <= 128
+        && data.urgency in ['Low', 'Medium', 'High']
+        && data.volunteersNeeded is int && data.volunteersNeeded >= 1 && data.volunteersNeeded <= 1000
+        && data.status in ['Open', 'Closed', 'Completed']
+        && data.skillsRequired is list && data.skillsRequired.size() <= 20 && data.skillsRequired.size() > 0
+        && data.ownerId == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    // --- PILLAR 1 & 8: Secure List Queries & Relational Sync ---
+
+    // Volunteers collection
+    match /volunteers/{volunteerId} {
+      // Rule 8: Secure List Query - Ensure users can't scrape without auth
+      allow get, list: if isSignedIn();
+      
+      // Rule 2: Validation Blueprints
+      allow create: if isVerified() 
+        && isValidId(volunteerId)
+        && isOwner(volunteerId)
+        && isValidVolunteer(incoming());
+        
+      allow update: if isVerified()
+        && isOwner(volunteerId)
+        && isValidVolunteer(incoming())
+        // Rule 9: Immortal Field Check
+        && incoming().createdAt == existing().createdAt
+        // PILLAR 4: Action-Based Update
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'skills', 'location', 'availability', 'bio'])
+        );
+    }
+
+    // Tasks collection
+    match /tasks/{taskId} {
+      allow get, list: if isSignedIn();
+      
+      allow create: if isVerified()
+        && isValidId(taskId)
+        && isValidTask(incoming());
+        
+      allow update: if isVerified()
+        // PILLAR 1: Identity Integrity
+        && isOwner(existing().ownerId)
+        && isValidTask(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action: Edit info
+          incoming().diff(existing()).affectedKeys().hasOnly(['orgName', 'title', 'description', 'skillsRequired', 'location', 'urgency', 'volunteersNeeded']) ||
+          // Action: Change Status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        );
+        
+      allow delete: if isVerified() && isOwner(existing().ownerId);
+    }
+
+    // Appointments collection
+    match /appointments/{appointmentId} {
+      allow read: if isSignedIn() && (
+        isOwner(resource.data.volunteerId) || 
+        isOwner(resource.data.orgId)
+      );
+      
+      allow create: if isVerified() 
+        && isOwner(incoming().orgId)
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time;
+        
+      allow update: if isVerified()
+        && (
+          // Volunteer accepting/rejecting
+          (isOwner(existing().volunteerId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Org updating (e.g. cancelling)
+          (isOwner(existing().orgId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        )
+        && incoming().updatedAt == request.time;
+    }
+  }
+}
