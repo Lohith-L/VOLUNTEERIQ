@@ -2,36 +2,118 @@
   "entities": {
     "Volunteer": {
       "title": "Volunteer Profile",
-      "description": "Information about a community volunteer",
+      "description": "Information about a community volunteer with crisis response attributes",
       "type": "object",
       "properties": {
-        "name": { "type": "string", "description": "Full name" },
+        "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
         "location": { "type": "string" },
         "bio": { "type": "string" },
         "skills": { "type": "array", "items": { "type": "string" } },
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "transportAvailable": { "type": "boolean" },
+        "currentStatus": { "type": "string", "enum": ["Available Now", "Available Later", "Unavailable"] },
+        "experienceLevel": { "type": "string", "enum": ["Beginner", "Intermediate", "Experienced"] },
+        "emergencyContact": { "type": "string" },
         "availability": { "type": "array", "items": { "type": "string" } },
+        "isActive": { "type": "boolean" },
+        "responderActive": { "type": "boolean" },
+        "availabilityStatus": { "type": "string" },
+        "status": { "type": "string" },
+        "uid": { "type": "string" },
+        "userId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "email", "skills", "location", "availability"]
+      "required": ["name", "email", "skills", "location", "availability", "phone", "languages", "transportAvailable", "currentStatus", "experienceLevel", "uid", "userId"]
     },
     "Task": {
-      "title": "Impact Task",
-      "description": "A community service opportunity",
+      "title": "Crisis Response Task",
+      "description": "An urgent community service opportunity",
       "type": "object",
       "properties": {
         "orgName": { "type": "string" },
         "title": { "type": "string" },
         "description": { "type": "string" },
         "location": { "type": "string" },
-        "urgency": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "crisisType": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "requiredLanguages": { "type": "array", "items": { "type": "string" } },
+        "requiredResources": { "type": "array", "items": { "type": "string" } },
         "volunteersNeeded": { "type": "integer" },
-        "status": { "type": "string", "enum": ["Open", "Closed", "Completed"] },
+        "status": { "type": "string", "enum": ["Open", "Assigned", "Closed", "Completed"] },
         "skillsRequired": { "type": "array", "items": { "type": "string" } },
+        "estimatedDuration": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "phoneNumber": { "type": "string" },
         "ownerId": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["orgName", "title", "description", "skillsRequired", "urgency", "volunteersNeeded", "status", "ownerId"]
+      "required": ["orgName", "title", "description", "skillsRequired", "urgency", "volunteersNeeded", "status", "ownerId", "crisisType"]
+    },
+    "Assignment": {
+      "title": "Task Assignment",
+      "description": "Represents a volunteer assigned to a crisis task by an NGO.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "ngoId": { "type": "string" },
+        "ngoName": { "type": "string" },
+        "volunteerId": { "type": "string" },
+        "volunteerName": { "type": "string" },
+        "status": { "type": "string", "enum": ["appointed", "accepted", "rejected", "completed"] },
+        "appointedAt": { "type": "string", "format": "date-time" },
+        "notificationRead": { "type": "boolean" },
+        "safetyInstructions": { "type": "string" },
+        "suggestedRole": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "volunteerId", "ngoId", "status", "appointedAt"]
+    },
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user roles and basic info.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ngo", "volunteer"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "email"]
+    },
+    "Notification": {
+      "title": "In-App Notification",
+      "description": "Real-time alerts for users.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "taskId": { "type": "string" },
+        "assignmentId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "read", "createdAt"]
+    },
+    "EmailQueue": {
+      "title": "Email Notification Queue",
+      "description": "Background queue for email processing.",
+      "type": "object",
+      "properties": {
+        "to": { "type": "string" },
+        "subject": { "type": "string" },
+        "body": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "sent", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["to", "status"]
     },
     "Appointment": {
       "title": "Task Appointment",
@@ -63,6 +145,22 @@
     "/appointments/{appointmentId}": {
       "schema": "Appointment",
       "description": "Collection of appointments between NGOs and volunteers"
+    },
+    "/assignments/{assignmentId}": {
+      "schema": "Assignment",
+      "description": "Verified assignments for crisis tasks"
+    },
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User account and role data"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Real-time user notifications"
+    },
+    "/emailQueue/{messageId}": {
+      "schema": "EmailQueue",
+      "description": "Outbound email processing queue"
     }
   }
 }
